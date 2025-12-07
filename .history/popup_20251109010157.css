@@ -1,0 +1,181 @@
+/* General Setup */
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    width: 320px;
+    margin: 0;
+    background-color: #f4f7f6;
+    color: #333;
+}
+
+.container {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Header */
+header {
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid #e0e0e0;
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+}
+
+.logo {
+    width: 32px;
+    height: 32px;
+    margin-right: 12px;
+}
+
+header h1 {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1a202c;
+    margin: 0;
+}
+
+/* Main Content */
+main {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.info-box {
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+
+.info-box span {
+    font-size: 12px;
+    font-weight: 500;
+    color: #718096;
+    display: block;
+    margin-bottom: 4px;
+}
+
+.info-box strong {
+    font-size: 14px;
+    font-weight: 600;
+    color: #2d3748;
+    word-break: break-all;
+}
+
+/* Button Styles */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+/* --- NEW: Button Group --- */
+.button-group {
+    display: flex;
+    gap: 8px;
+}
+
+.button-group .btn {
+    flex-grow: 1; /* Makes buttons share the space */
+}
+/* --- END NEW --- */
+
+
+/* Primary Button (Sync) */
+.btn-primary {
+    background-color: #28a745; /* Green */
+    color: white;
+    box-shadow: 0 2px 4px rgba(40, 167, 69, 0.2);
+}
+
+.btn-primary:not(:disabled):hover {
+    background-color: #218838;
+}
+
+.btn-primary:not(:disabled):active {
+    background-color: #1e7e34;
+    transform: translateY(1px);
+}
+
+/* --- NEW: Secondary Button (Copy) --- */
+.btn-secondary {
+    background-color: #007bff; /* Blue */
+    color: white;
+    box-shadow: 0 2px 4px rgba(0, 123, 255, 0.2);
+}
+
+.btn-secondary:not(:disabled):hover {
+    background-color: #0069d9;
+}
+
+.btn-secondary:not(:disabled):active {
+    background-color: #0056b3;
+    transform: translateY(1px);
+}
+
+.btn-secondary.copied {
+    background-color: #6c757d; /* Gray when copied */
+}
+/* --- END NEW --- */
+
+
+/* Message Styles */
+.message {
+    font-size: 13px;
+    font-weight: 500;
+    padding: 10px;
+    border-radius: 6px;
+    text-align: center;
+}
+
+.message.success {
+    background-color: #e6ffed;
+    color: #228b22;
+    border: 1px solid #c3e6cb;
+}
+
+.message.error {
+    background-color: #fff5f5;
+    color: #c53030;
+    border: 1px solid #fc8181;
+}
+
+/* Footer */
+footer {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid #e0e0e0;
+    text-align: center;
+}
+
+.history-link {
+    font-size: 12px;
+    font-weight: 500;
+    color: #007bff;
+    text-decoration: none;
+    transition: color 0.2s;
+}
+
+.history-link:hover {
+    color: #0056b3;
+    text-decoration: underline;
+}

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Platform Sync</title>
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+    <div class="container">
+        <img src="icons/icon-48.png" alt="Logo" class="logo">
+        <h1 class="title">My AI Platform</h1>
+        <p class="subtitle">Sync MeetList.io Report</p>
+        
+        <div class="meeting-info">
+            <strong>Meeting Code:</strong>
+            <span id="meeting-code">Loading...</span>
+        </div>
+        
+        <button id="sync-btn" class="btn btn-primary">
+            <span id="btn-text">Sync Now</span>
+            <div id="loader" class="spinner" style="display:none;"></div>
+        </button>
+        
+        <p id="status-message"></p>
+        
+        <a href="http://58410d55d2c9.ngrok-free.app/admin/sessions/" target="_blank" class="history-link">
+            View Sync History
+        </a>
+    </div>
+    <script src="popup.js"></script>
+</body>
+</html>

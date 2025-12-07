@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Platform Sync</title>
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <img src="icons/icon-48.png" alt="Logo" class="logo">
+            <h1 class="title">LinguaConnect Sync</h1>
+        </header>
+
+        <main>
+            <div class="info-box">
+                <span class="info-label">Meeting Code</span>
+                <p id="meeting-code" class="info-data">Loading...</p>
+            </div>
+
+            <!-- This message appears on success/error -->
+            <div id="message-box" class="message-box" style="display: none;"></div>
+
+            <!-- This is the group of action buttons -->
+            <div class="button-group">
+                <button id="sync-btn" class="btn btn-primary" disabled>
+                    <!-- Sync Icon SVG -->
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                        <path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2v1z"/>
+                        <path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466z"/>
+                    </svg>
+                    <span class="btn-text">Sync Now</span>
+                    <div class="spinner" style="display: none;"></div>
+                </button>
+
+                <button id="copy-link-btn" class="btn btn-secondary" disabled>
+                    <!-- Link Icon SVG -->
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                        <path d="M6.354 5.5H4a3 3 0 0 0 0 6h3a3 3 0 0 0 2.83-4H9c-.086 0-.17.01-.25.031A2 2 0 0 1 7 10.5H4a2 2 0 1 1 0-4h1.535c.218-.376.495-.714.82-1z"/>
+                        <path d="M9 5.5a3 3 0 0 0-2.83 4h1.098A2 2 0 0 1 9 6.5h3a2 2 0 1 1 0 4h-1.535a4.02 4.02 0 0 1-.82 1H12a3 3 0 1 0 0-6H9z"/>
+                    </svg>
+                    <span class="btn-text">Copy Link</span>
+                </button>
+
+                <!-- !! NEW "COPY JSON" BUTTON !! -->
+                <button id="copy-json-btn" class="btn btn-tertiary" disabled>
+                    <!-- Code Icon SVG -->
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-code-slash" viewBox="0 0 16 16">
+                        <path d="M10.478 1.647a.5.5 0 1 0-.956-.294l-4 13a.5.5 0 0 0 .956.294l4-13zM4.854 4.146a.5.5 0 0 1 0 .708L1.707 8l3.147 3.146a.5.5 0 0 1-.708.708l-3.5-3.5a.5.5 0 0 1 0-.708l3.5-3.5a.5.5 0 0 1 .708 0zm6.292 0a.5.5 0 0 0 0 .708L14.293 8l-3.147 3.146a.5.5 0 0 0 .708.708l3.5-3.5a.5.5 0 0 0 0-.708l-3.5-3.5a.5.5 0 0 0-.708 0z"/>
+                    </svg>
+                    <span class="btn-text">Copy JSON</span>
+                </button>
+            </div>
+            
+            <!-- This message appears when any copy button is clicked -->
+            <p id="copy-success-msg" class="copy-success"></p>
+
+        </main>
+
+        <footer>
+            <a href="https://58410d55d2c9.ngrok-free.app/admin/sessions/verify" target="_blank" class="history-link">
+                View Sync History
+            </a>
+        </footer>
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html>

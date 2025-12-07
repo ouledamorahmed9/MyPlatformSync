@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Platform Sync</title>
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <img src="icons/icon-48.png" alt="Platform Logo" class="logo">
+            <h1>My AI Platform Sync</h1>
+        </header>
+
+        <main>
+            <div class="info-box">
+                <span>Meeting Code</span>
+                <strong id="meet-code">Loading...</strong>
+            </div>
+            
+            <!-- New Professional Button Group -->
+            <div class="button-group">
+                <button id="copy-link-btn" class="btn btn-secondary" disabled>
+                    <!-- SVG icon for "copy" -->
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                        <path d="M10.854 7.146a.5.5 0 0 1 0 .708l-3 3a.5.5 0 0 1-.708 0l-1.5-1.5a.5.5 0 1 1 .708-.708L7.5 9.793l2.646-2.647a.5.5 0 0 1 .708 0z"/>
+                        <path d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1h1a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h1v-1z"/>
+                        <path d="M9.5 1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-1a.5.5 0 0 1 .5-.5h3z"/>
+                    </svg>
+                    Copy Meet Link
+                </button>
+                <button id="sync-btn" class="btn btn-primary" disabled>Sync Now</button>
+            </div>
+            
+            <!-- Success message for copying -->
+            <p id="copy-success-msg" class="message success" style="display: none;">
+                Google Meet link copied!
+            </p>
+
+            <!-- Status message for syncing -->
+            <p id="status-message" class="message" style="display: none;"></p>
+        </main>
+        
+        <footer>
+            <a href="https://58410d55d2c9.ngrok-free.app/admin/sessions/verify" target="_blank" class="history-link">
+                View Sync History
+            </a>
+        </footer>
+    </div>
+    <script src="popup.js"></script>
+</body>
+</html>
