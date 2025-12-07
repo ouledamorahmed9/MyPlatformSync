@@ -1,22 +1,31 @@
 /**
  * popup.js
- * * This script manages the extension's popup window (popup.html).
- * It finds the active tab, displays the meeting code, and
- * handles all button clicks (Sync, Copy Link, Copy JSON).
+ * Manages the extension popup, buttons, and now encrypts JSON payloads.
  */
 
 document.addEventListener("DOMContentLoaded", () => {
-  // --- Get all HTML elements ---
   const meetingCodeDisplay = document.getElementById("meeting-code");
   const syncButton = document.getElementById("sync-btn");
   const copyLinkBtn = document.getElementById("copy-link-btn");
-  const copyJsonBtn = document.getElementById("copy-json-btn"); // !! NEW !!
+  const copyJsonBtn = document.getElementById("copy-json-btn");
   const messageBox = document.getElementById("message-box");
   const copySuccessMsg = document.getElementById("copy-success-msg");
 
-  let currentMeetCode = null; // Store the parsed Google Meet code
+  let currentMeetCode = null;
 
-  // --- Helper Functions for Button States ---
+  // ===== CONFIG: PUBLIC KEY (RSA SPKI PEM) =====
+  const MEETLIST_PUBLIC_KEY_PEM = `
+-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxt50HswCoL+3FUo4fZtV
+s6wkIRrZy2hNqt7y5AcYi9I06cfS/T09B52UFxTuqfbXVKANw0SHoRE437EmKhCw
+7jHBcjGZDM S9ph6Ifu/E7cp00MFP LyBCVO6hWXD emXj22CXZNOneYAE m2A+ZY
+SViHDki8aBPoDJxWG83t7BPgQ+6TRNQe3/F F+8tcwQwJh cTKjrMl/H7AXg5Ark
+jsKhTleTXOT9qKU DYE9W4WITviVb8o/JLD E3MaNZILs9kWl5YkKPOGngv+vW9Qyi
+D58/ GDP5KphVPwlLcvblfbcYz9k4GJsGMYXrZyuW2G7a0vK8BmYBcrYluwQIDAQAB
+-----END PUBLIC KEY-----
+`.trim();
+
+  // ===== Helpers =====
   const showMessage = (message, isError) => {
     messageBox.textContent = message;
     messageBox.className = isError
@@ -24,29 +33,20 @@ document.addEventListener("DOMContentLoaded", () => {
       : "message-box success";
     messageBox.style.display = "block";
   };
-
-  const hideMessage = () => {
-    messageBox.style.display = "none";
-  };
-
+  const hideMessage = () => (messageBox.style.display = "none");
   const setButtonLoading = (btn) => {
     btn.classList.add("loading");
     btn.disabled = true;
-
     const spinner = btn.querySelector(".spinner");
     if (spinner) spinner.style.display = "block";
-
     const btnText = btn.querySelector(".btn-text");
     if (btnText) btnText.style.display = "none";
   };
-
   const setButtonError = (btn, text, message) => {
     btn.classList.remove("loading");
     btn.disabled = false;
-
     const spinner = btn.querySelector(".spinner");
     if (spinner) spinner.style.display = "none";
-
     const btnText = btn.querySelector(".btn-text");
     if (btnText) {
       btnText.style.display = "inline";
@@ -54,14 +54,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     showMessage(message, true);
   };
-
   const setButtonSuccess = (btn, text) => {
     btn.classList.remove("loading");
     btn.disabled = false;
-
     const spinner = btn.querySelector(".spinner");
     if (spinner) spinner.style.display = "none";
-
     const btnText = btn.querySelector(".btn-text");
     if (btnText) {
       btnText.style.display = "inline";
@@ -69,15 +66,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     hideMessage();
   };
-
   const showCopySuccess = (btn) => {
     btn.classList.add("copied");
     btn.disabled = true;
-
     copySuccessMsg.textContent = `${
       btn.querySelector(".btn-text").textContent
     } copied!`;
-
     setTimeout(() => {
       btn.classList.remove("copied");
       btn.disabled = false;
@@ -85,17 +79,89 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 2000);
   };
 
-  // --- Helper Function to parse code (based on our controller logic) ---
   const parseMeetCode = (meetListCode) => {
     if (!meetListCode) return null;
     const parts = meetListCode.split("_");
     if (parts.length === 3 && parts[0] === "meeting") {
-      return parts[1]; // This is "zoa-ehvk-iza"
+      return parts[1]; // e.g., "zoa-ehvk-iza"
     }
-    return null; // Not a valid code
+    return null;
   };
 
-  // --- 1. Initialization: Get Tab Info ---
+  // ===== Crypto helpers =====
+  function pemToArrayBuffer(pem) {
+    const b64 = pem
+      .replace(/-----(BEGIN|END) PUBLIC KEY-----/g, "")
+      .replace(/\s+/g, "");
+    const raw = atob(b64);
+    const buf = new ArrayBuffer(raw.length);
+    const view = new Uint8Array(buf);
+    for (let i = 0; i < raw.length; i++) view[i] = raw.charCodeAt(i);
+    return buf;
+  }
+  function ab2b64(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = "";
+    bytes.forEach((b) => (bin += String.fromCharCode(b)));
+    return btoa(bin);
+  }
+
+  async function encryptMeetingJson(meetingObj) {
+    const pubKey = await crypto.subtle.importKey(
+      "spki",
+      pemToArrayBuffer(MEETLIST_PUBLIC_KEY_PEM),
+      { name: "RSA-OAEP", hash: "SHA-256" },
+      false,
+      ["encrypt"]
+    );
+
+    const aesKey = await crypto.subtle.generateKey(
+      { name: "AES-GCM", length: 256 },
+      true,
+      ["encrypt"]
+    );
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const plaintext = new TextEncoder().encode(JSON.stringify(meetingObj));
+    const ctBuf = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv },
+      aesKey,
+      plaintext
+    );
+
+    const ctArr = new Uint8Array(ctBuf);
+    const tag = ctArr.slice(ctArr.length - 16);
+    const body = ctArr.slice(0, ctArr.length - 16);
+
+    const rawAes = await crypto.subtle.exportKey("raw", aesKey);
+    const encKey = await crypto.subtle.encrypt(
+      { name: "RSA-OAEP" },
+      pubKey,
+      rawAes
+    );
+
+    return {
+      version: 1,
+      alg: "RSA-OAEP/AES-256-GCM",
+      encKey: ab2b64(encKey),
+      iv: ab2b64(iv.buffer),
+      ciphertext: ab2b64(body.buffer),
+      tag: ab2b64(tag.buffer),
+    };
+  }
+
+  async function handleCopyJson(meetingObj) {
+    try {
+      const encryptedPayload = await encryptMeetingJson(meetingObj);
+      await navigator.clipboard.writeText(JSON.stringify(encryptedPayload));
+      setButtonSuccess(copyJsonBtn, "Copy JSON");
+      showCopySuccess(copyJsonBtn);
+    } catch (e) {
+      console.error(e);
+      setButtonError(copyJsonBtn, "Copy JSON", "تعذر تشفير/نسخ البيانات.");
+    }
+  }
+
+  // ===== Init: detect meet page =====
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     const tab = tabs[0];
     if (!tab || !tab.url || !tab.url.includes("meetlist.io/meetings/")) {
@@ -112,10 +178,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (currentMeetCode) {
       meetingCodeDisplay.textContent = currentMeetCode;
-      // Enable all buttons
       syncButton.disabled = false;
       copyLinkBtn.disabled = false;
-      copyJsonBtn.disabled = false; // !! NEW !!
+      copyJsonBtn.disabled = false;
     } else {
       meetingCodeDisplay.textContent = "Invalid Meet Code";
       showMessage(
@@ -125,15 +190,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // --- 2. "Sync Now" Button Logic ---
+  // ===== Sync button =====
   syncButton.addEventListener("click", () => {
     setButtonLoading(syncButton);
     hideMessage();
-
-    // Send message to background script
     chrome.runtime.sendMessage({ action: "startScrape" }, (response) => {
       if (chrome.runtime.lastError) {
-        // This catches the "port closed" error
         setButtonError(
           syncButton,
           "Sync Now",
@@ -141,7 +203,6 @@ document.addEventListener("DOMContentLoaded", () => {
         );
         return;
       }
-
       if (response && response.success) {
         setButtonSuccess(syncButton, "Sync Now");
         showMessage(response.message || "Sync successful!", false);
@@ -149,34 +210,26 @@ document.addEventListener("DOMContentLoaded", () => {
         setButtonError(
           syncButton,
           "Sync Now",
-          response.message || "An unknown error occurred."
+          response?.message || "An unknown error occurred."
         );
       }
     });
   });
 
-  // --- 3. "Copy Link" Button Logic ---
+  // ===== Copy Link =====
   copyLinkBtn.addEventListener("click", () => {
     if (currentMeetCode) {
       const googleMeetLink = `https://meet.google.com/${currentMeetCode}`;
-
-      // Use clipboard API
       navigator.clipboard
         .writeText(googleMeetLink)
-        .then(() => {
-          showCopySuccess(copyLinkBtn);
-        })
-        .catch((err) => {
-          console.error("Failed to copy link: ", err);
-        });
+        .then(() => showCopySuccess(copyLinkBtn))
+        .catch((err) => console.error("Failed to copy link: ", err));
     }
   });
 
-  // --- 4. !! NEW "Copy JSON" Button Logic !! ---
+  // ===== Copy JSON (encrypted) =====
   copyJsonBtn.addEventListener("click", () => {
-    setButtonLoading(copyJsonBtn); // Use loading state to show activity
-
-    // Send a message to the background script to get the scraped data
+    setButtonLoading(copyJsonBtn);
     chrome.runtime.sendMessage({ action: "getScrapedData" }, (response) => {
       if (chrome.runtime.lastError) {
         setButtonError(
@@ -186,31 +239,13 @@ document.addEventListener("DOMContentLoaded", () => {
         );
         return;
       }
-
       if (response && response.success) {
-        // Pretty-print the JSON data
-        const jsonData = JSON.stringify(response.data, null, 2);
-
-        // Copy the JSON string to the clipboard
-        navigator.clipboard
-          .writeText(jsonData)
-          .then(() => {
-            setButtonSuccess(copyJsonBtn, "Copy JSON");
-            showCopySuccess(copyJsonBtn); // Show "Copied!" feedback
-          })
-          .catch((err) => {
-            console.error("Failed to copy JSON: ", err);
-            setButtonError(
-              copyJsonBtn,
-              "Copy JSON",
-              "Error: Failed to copy to clipboard."
-            );
-          });
+        handleCopyJson(response.data);
       } else {
         setButtonError(
           copyJsonBtn,
           "Copy JSON",
-          response.message || "An unknown error occurred."
+          response?.message || "An unknown error occurred."
         );
       }
     });
