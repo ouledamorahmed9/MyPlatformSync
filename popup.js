@@ -1,31 +1,28 @@
 /**
  * popup.js
- * Manages the extension popup, buttons, and now encrypts JSON payloads.
+ * This script manages the extension's popup window (popup.html).
+ * It finds the active tab, displays the meeting code, and
+ * handles all button clicks (Sync, Copy Link, Copy JSON).
  */
 
+// --- CONFIGURATION ---
+// 16 characters exactly for AES-128
+// We parse these once to ensure consistent binary data for encryption
+const ENCRYPTION_KEY = CryptoJS.enc.Utf8.parse("1234567890123456");
+const ENCRYPTION_IV = CryptoJS.enc.Utf8.parse("1234567890123456");
+
 document.addEventListener("DOMContentLoaded", () => {
+  // --- Get all HTML elements ---
   const meetingCodeDisplay = document.getElementById("meeting-code");
   const syncButton = document.getElementById("sync-btn");
   const copyLinkBtn = document.getElementById("copy-link-btn");
-  const copyJsonBtn = document.getElementById("copy-json-btn");
+  const copyJsonBtn = document.getElementById("copy-json-btn"); // !! NEW !!
   const messageBox = document.getElementById("message-box");
   const copySuccessMsg = document.getElementById("copy-success-msg");
 
-  let currentMeetCode = null;
+  let currentMeetCode = null; // Store the parsed Google Meet code
 
-  // ===== CONFIG: PUBLIC KEY (RSA SPKI PEM) =====
-  const MEETLIST_PUBLIC_KEY_PEM = `
------BEGIN PUBLIC KEY-----
-MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxt50HswCoL+3FUo4fZtV
-s6wkIRrZy2hNqt7y5AcYi9I06cfS/T09B52UFxTuqfbXVKANw0SHoRE437EmKhCw
-7jHBcjGZDM S9ph6Ifu/E7cp00MFP LyBCVO6hWXD emXj22CXZNOneYAE m2A+ZY
-SViHDki8aBPoDJxWG83t7BPgQ+6TRNQe3/F F+8tcwQwJh cTKjrMl/H7AXg5Ark
-jsKhTleTXOT9qKU DYE9W4WITviVb8o/JLD E3MaNZILs9kWl5YkKPOGngv+vW9Qyi
-D58/ GDP5KphVPwlLcvblfbcYz9k4GJsGMYXrZyuW2G7a0vK8BmYBcrYluwQIDAQAB
------END PUBLIC KEY-----
-`.trim();
-
-  // ===== Helpers =====
+  // --- Helper Functions for Button States ---
   const showMessage = (message, isError) => {
     messageBox.textContent = message;
     messageBox.className = isError
@@ -33,20 +30,29 @@ D58/ GDP5KphVPwlLcvblfbcYz9k4GJsGMYXrZyuW2G7a0vK8BmYBcrYluwQIDAQAB
       : "message-box success";
     messageBox.style.display = "block";
   };
-  const hideMessage = () => (messageBox.style.display = "none");
+
+  const hideMessage = () => {
+    messageBox.style.display = "none";
+  };
+
   const setButtonLoading = (btn) => {
     btn.classList.add("loading");
     btn.disabled = true;
+
     const spinner = btn.querySelector(".spinner");
     if (spinner) spinner.style.display = "block";
+
     const btnText = btn.querySelector(".btn-text");
     if (btnText) btnText.style.display = "none";
   };
+
   const setButtonError = (btn, text, message) => {
     btn.classList.remove("loading");
     btn.disabled = false;
+
     const spinner = btn.querySelector(".spinner");
     if (spinner) spinner.style.display = "none";
+
     const btnText = btn.querySelector(".btn-text");
     if (btnText) {
       btnText.style.display = "inline";
@@ -54,11 +60,14 @@ D58/ GDP5KphVPwlLcvblfbcYz9k4GJsGMYXrZyuW2G7a0vK8BmYBcrYluwQIDAQAB
     }
     showMessage(message, true);
   };
+
   const setButtonSuccess = (btn, text) => {
     btn.classList.remove("loading");
     btn.disabled = false;
+
     const spinner = btn.querySelector(".spinner");
     if (spinner) spinner.style.display = "none";
+
     const btnText = btn.querySelector(".btn-text");
     if (btnText) {
       btnText.style.display = "inline";
@@ -66,12 +75,16 @@ D58/ GDP5KphVPwlLcvblfbcYz9k4GJsGMYXrZyuW2G7a0vK8BmYBcrYluwQIDAQAB
     }
     hideMessage();
   };
+
   const showCopySuccess = (btn) => {
     btn.classList.add("copied");
     btn.disabled = true;
-    copySuccessMsg.textContent = `${
-      btn.querySelector(".btn-text").textContent
-    } copied!`;
+
+    const btnTextElement = btn.querySelector(".btn-text");
+    const originalText = btnTextElement ? btnTextElement.textContent : "Item";
+
+    copySuccessMsg.textContent = `${originalText} copied!`;
+
     setTimeout(() => {
       btn.classList.remove("copied");
       btn.disabled = false;
@@ -79,91 +92,20 @@ D58/ GDP5KphVPwlLcvblfbcYz9k4GJsGMYXrZyuW2G7a0vK8BmYBcrYluwQIDAQAB
     }, 2000);
   };
 
+  // --- Helper Function to parse code (based on our controller logic) ---
   const parseMeetCode = (meetListCode) => {
     if (!meetListCode) return null;
     const parts = meetListCode.split("_");
     if (parts.length === 3 && parts[0] === "meeting") {
-      return parts[1]; // e.g., "zoa-ehvk-iza"
+      return parts[1]; // This is "zoa-ehvk-iza"
     }
-    return null;
+    return null; // Not a valid code
   };
 
-  // ===== Crypto helpers =====
-  function pemToArrayBuffer(pem) {
-    const b64 = pem
-      .replace(/-----(BEGIN|END) PUBLIC KEY-----/g, "")
-      .replace(/\s+/g, "");
-    const raw = atob(b64);
-    const buf = new ArrayBuffer(raw.length);
-    const view = new Uint8Array(buf);
-    for (let i = 0; i < raw.length; i++) view[i] = raw.charCodeAt(i);
-    return buf;
-  }
-  function ab2b64(buf) {
-    const bytes = new Uint8Array(buf);
-    let bin = "";
-    bytes.forEach((b) => (bin += String.fromCharCode(b)));
-    return btoa(bin);
-  }
-
-  async function encryptMeetingJson(meetingObj) {
-    const pubKey = await crypto.subtle.importKey(
-      "spki",
-      pemToArrayBuffer(MEETLIST_PUBLIC_KEY_PEM),
-      { name: "RSA-OAEP", hash: "SHA-256" },
-      false,
-      ["encrypt"]
-    );
-
-    const aesKey = await crypto.subtle.generateKey(
-      { name: "AES-GCM", length: 256 },
-      true,
-      ["encrypt"]
-    );
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const plaintext = new TextEncoder().encode(JSON.stringify(meetingObj));
-    const ctBuf = await crypto.subtle.encrypt(
-      { name: "AES-GCM", iv },
-      aesKey,
-      plaintext
-    );
-
-    const ctArr = new Uint8Array(ctBuf);
-    const tag = ctArr.slice(ctArr.length - 16);
-    const body = ctArr.slice(0, ctArr.length - 16);
-
-    const rawAes = await crypto.subtle.exportKey("raw", aesKey);
-    const encKey = await crypto.subtle.encrypt(
-      { name: "RSA-OAEP" },
-      pubKey,
-      rawAes
-    );
-
-    return {
-      version: 1,
-      alg: "RSA-OAEP/AES-256-GCM",
-      encKey: ab2b64(encKey),
-      iv: ab2b64(iv.buffer),
-      ciphertext: ab2b64(body.buffer),
-      tag: ab2b64(tag.buffer),
-    };
-  }
-
-  async function handleCopyJson(meetingObj) {
-    try {
-      const encryptedPayload = await encryptMeetingJson(meetingObj);
-      await navigator.clipboard.writeText(JSON.stringify(encryptedPayload));
-      setButtonSuccess(copyJsonBtn, "Copy JSON");
-      showCopySuccess(copyJsonBtn);
-    } catch (e) {
-      console.error(e);
-      setButtonError(copyJsonBtn, "Copy JSON", "تعذر تشفير/نسخ البيانات.");
-    }
-  }
-
-  // ===== Init: detect meet page =====
+  // --- 1. Initialization: Get Tab Info ---
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     const tab = tabs[0];
+    // Check if we are on the correct URL (MeetList.io)
     if (!tab || !tab.url || !tab.url.includes("meetlist.io/meetings/")) {
       meetingCodeDisplay.textContent = "Not a valid report page.";
       showMessage(
@@ -178,6 +120,7 @@ D58/ GDP5KphVPwlLcvblfbcYz9k4GJsGMYXrZyuW2G7a0vK8BmYBcrYluwQIDAQAB
 
     if (currentMeetCode) {
       meetingCodeDisplay.textContent = currentMeetCode;
+      // Enable all buttons
       syncButton.disabled = false;
       copyLinkBtn.disabled = false;
       copyJsonBtn.disabled = false;
@@ -190,10 +133,12 @@ D58/ GDP5KphVPwlLcvblfbcYz9k4GJsGMYXrZyuW2G7a0vK8BmYBcrYluwQIDAQAB
     }
   });
 
-  // ===== Sync button =====
+  // --- 2. "Sync Now" Button Logic ---
   syncButton.addEventListener("click", () => {
     setButtonLoading(syncButton);
     hideMessage();
+
+    // Send message to background script
     chrome.runtime.sendMessage({ action: "startScrape" }, (response) => {
       if (chrome.runtime.lastError) {
         setButtonError(
@@ -203,6 +148,7 @@ D58/ GDP5KphVPwlLcvblfbcYz9k4GJsGMYXrZyuW2G7a0vK8BmYBcrYluwQIDAQAB
         );
         return;
       }
+
       if (response && response.success) {
         setButtonSuccess(syncButton, "Sync Now");
         showMessage(response.message || "Sync successful!", false);
@@ -210,26 +156,33 @@ D58/ GDP5KphVPwlLcvblfbcYz9k4GJsGMYXrZyuW2G7a0vK8BmYBcrYluwQIDAQAB
         setButtonError(
           syncButton,
           "Sync Now",
-          response?.message || "An unknown error occurred."
+          response.message || "An unknown error occurred."
         );
       }
     });
   });
 
-  // ===== Copy Link =====
+  // --- 3. "Copy Link" Button Logic ---
   copyLinkBtn.addEventListener("click", () => {
     if (currentMeetCode) {
       const googleMeetLink = `https://meet.google.com/${currentMeetCode}`;
+
       navigator.clipboard
         .writeText(googleMeetLink)
-        .then(() => showCopySuccess(copyLinkBtn))
-        .catch((err) => console.error("Failed to copy link: ", err));
+        .then(() => {
+          showCopySuccess(copyLinkBtn);
+        })
+        .catch((err) => {
+          console.error("Failed to copy link: ", err);
+        });
     }
   });
 
-  // ===== Copy JSON (encrypted) =====
+  // --- 4. !! NEW "Copy JSON" Button Logic (WITH ENCRYPTION) !! ---
   copyJsonBtn.addEventListener("click", () => {
     setButtonLoading(copyJsonBtn);
+
+    // Send a message to the background script to get the scraped data
     chrome.runtime.sendMessage({ action: "getScrapedData" }, (response) => {
       if (chrome.runtime.lastError) {
         setButtonError(
@@ -239,13 +192,50 @@ D58/ GDP5KphVPwlLcvblfbcYz9k4GJsGMYXrZyuW2G7a0vK8BmYBcrYluwQIDAQAB
         );
         return;
       }
+
       if (response && response.success) {
-        handleCopyJson(response.data);
+        try {
+          // A. Convert the data object to a JSON String
+          const jsonString = JSON.stringify(response.data);
+
+          // B. Encrypt the string
+          // Uses the constants defined at the top of the file
+          const encrypted = CryptoJS.AES.encrypt(jsonString, ENCRYPTION_KEY, {
+            iv: ENCRYPTION_IV,
+            mode: CryptoJS.mode.CBC,
+            padding: CryptoJS.pad.Pkcs7,
+          });
+
+          // C. Copy the ENCRYPTED string to the clipboard
+          navigator.clipboard
+            .writeText(encrypted.toString())
+            .then(() => {
+              setButtonSuccess(copyJsonBtn, "Encrypted!"); // Feedback changed
+              showCopySuccess(copyJsonBtn);
+
+              // Reset text after animation
+              setTimeout(() => {
+                const btnText = copyJsonBtn.querySelector(".btn-text");
+                if (btnText) btnText.textContent = "Copy JSON";
+              }, 2500);
+            })
+            .catch((err) => {
+              console.error("Failed to copy JSON: ", err);
+              setButtonError(
+                copyJsonBtn,
+                "Copy JSON",
+                "Error: Failed to copy to clipboard."
+              );
+            });
+        } catch (encryptErr) {
+          console.error("Encryption failed:", encryptErr);
+          setButtonError(copyJsonBtn, "Copy JSON", "Error: Encryption Failed");
+        }
       } else {
         setButtonError(
           copyJsonBtn,
           "Copy JSON",
-          response?.message || "An unknown error occurred."
+          response.message || "An unknown error occurred."
         );
       }
     });
